@@ -2,8 +2,11 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const DBUS_INTERFACE_XML = `
 <node>
@@ -62,9 +65,57 @@ export default class SnappyShotHelperExtension extends Extension {
             null,
             null
         );
+
+        this._indicator = new PanelMenu.Button(0.0, 'SnappyShot', false);
+        const icon = new St.Icon({
+            icon_name: 'camera-photo-symbolic',
+            style_class: 'system-status-icon',
+        });
+        this._indicator.add_child(icon);
+
+        const binPath = `${GLib.get_home_dir()}/.local/bin/snappy-shot`;
+        const spawnShot = (extraArgs = []) => {
+            try {
+                GLib.spawn_async(
+                    null,
+                    [binPath, ...extraArgs],
+                    null,
+                    GLib.SpawnFlags.DEFAULT,
+                    null
+                );
+            } catch (e) {
+                logError(e, 'SnappyShot spawn failed');
+            }
+        };
+
+        const addItem = (label, args = []) => {
+            const item = new PopupMenu.PopupMenuItem(label);
+            item.connect('activate', () => {
+                this._indicator.menu.close();
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 180, () => {
+                    spawnShot(args);
+                    return GLib.SOURCE_REMOVE;
+                });
+            });
+            this._indicator.menu.addMenuItem(item);
+        };
+
+        addItem('截图 (Print / Ctrl+Alt+A)', []);
+        addItem('全屏截图', ['--fullscreen']);
+        addItem('延时 3 秒截图', ['--delay', '3']);
+        addItem('恢复上次选区', ['--repeat']);
+        this._indicator.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        addItem('剪贴板贴图 (Ctrl+Alt+E)', ['--paste']);
+        addItem('历史截图画廊', ['--gallery']);
+
+        Main.panel.addToStatusArea('snappy-shot-indicator', this._indicator);
     }
 
     disable() {
+        if (this._indicator) {
+            this._indicator.destroy();
+            this._indicator = null;
+        }
         if (this._busId) {
             Gio.bus_unown_name(this._busId);
             this._busId = null;
