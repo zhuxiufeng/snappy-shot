@@ -1,0 +1,7 @@
+{
+  "uuid": "snappy-shot@zxf.local",
+  "name": "SnappyShot Helper",
+  "description": "Zero-popup instant screen capture, window geometry inspection, and always-on-top pin helper for SnappyShot on GNOME Wayland.",
+  "shell-version": ["45", "46"],
+  "version": 1
+}
