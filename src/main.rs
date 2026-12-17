@@ -21,6 +21,7 @@ fn main() -> eframe::Result<()> {
             "SnappyShot v0.2 - Fast Wayland screenshot, annotation, pin, scroll & OCR tool\n\
              Usage:\n  \
                snappy-shot                  Capture screen and open interactive overlay\n  \
+               snappy-shot --fullscreen     Capture full screen directly to clipboard\n  \
                snappy-shot --delay <SEC>    Delay N seconds before capturing\n  \
                snappy-shot --repeat         Re-open overlay with last selection pre-loaded\n  \
                snappy-shot --paste          Pin image or text directly from Wayland clipboard\n  \
@@ -89,9 +90,14 @@ fn main() -> eframe::Result<()> {
 
     let mut delay_secs: u64 = 0;
     let mut repeat_last = false;
+    let mut fullscreen_direct = false;
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
+            "--fullscreen" | "-f" => {
+                fullscreen_direct = true;
+                i += 1;
+            }
             "--delay" if i + 1 < args.len() => {
                 delay_secs = args[i + 1].parse().unwrap_or(0);
                 i += 2;
@@ -115,6 +121,26 @@ fn main() -> eframe::Result<()> {
         eprintln!("Error: {err}");
         eprintln!("Hint: Make sure the GNOME Shell extension 'snappy-shot@zxf.local' is installed and enabled.");
         process::exit(1);
+    }
+
+    if fullscreen_direct {
+        match image::open(&tmp_capture) {
+            Ok(dyn_img) => {
+                let rgba = dyn_img.to_rgba8();
+                let _ = history::push_history(&rgba);
+                let _ = std::fs::remove_file(&tmp_capture);
+                if let Err(e) = ocr::copy_png_to_clipboard(&rgba) {
+                    eprintln!("Clipboard copy failed: {e}");
+                    process::exit(1);
+                }
+                return Ok(());
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp_capture);
+                eprintln!("Failed to read captured image: {e}");
+                process::exit(1);
+            }
+        }
     }
 
     let window_rects = dbus_client::get_window_rects();

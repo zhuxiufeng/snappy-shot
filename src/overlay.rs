@@ -443,6 +443,20 @@ impl OverlayApp {
             return;
         }
 
+        if ctx.input(|i| {
+            (i.modifiers.ctrl && i.key_pressed(egui::Key::A))
+                || (!i.modifiers.ctrl && !i.modifiers.alt && i.key_pressed(egui::Key::F))
+        }) {
+            self.selection = Some(screen_rect);
+            self.show_toast("已选中全屏");
+        }
+
+        if self.selection.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+            self.selection = Some(screen_rect);
+            self.action_copy_and_exit(ctx, screen_rect);
+            return;
+        }
+
         if ctx.input(|i| i.key_pressed(egui::Key::F3)) {
             if let Some(r) = history::load_last_selection() {
                 self.selection = Some(
@@ -667,6 +681,22 @@ impl eframe::App for OverlayApp {
                     );
                 } else {
                     painter.rect_filled(screen_rect, 0.0, dim_color);
+                    let hint = "拖拽框选 · 点击窗口吸附 · F / Ctrl+A 选中全屏 · Enter 直接复制全屏 · Esc 退出";
+                    let galley = painter.layout_no_wrap(
+                        hint.to_string(),
+                        egui::FontId::proportional(13.0),
+                        egui::Color32::WHITE,
+                    );
+                    let hpos = egui::pos2(
+                        (screen_rect.center().x - galley.size().x * 0.5).max(8.0),
+                        16.0,
+                    );
+                    painter.rect_filled(
+                        egui::Rect::from_min_size(hpos - egui::vec2(12.0, 6.0), galley.size() + egui::vec2(24.0, 12.0)),
+                        8.0,
+                        egui::Color32::from_black_alpha(185),
+                    );
+                    painter.galley(hpos, galley, egui::Color32::WHITE);
                 }
 
                 let pointer_pos = ctx.input(|i| i.pointer.hover_pos());
